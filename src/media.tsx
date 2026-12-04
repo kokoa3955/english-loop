@@ -49,6 +49,22 @@ export function Video({ source, study = false, onCapture, onPhrase, onPosition, 
   const [speed, setSpeed] = useState('1')
   const [rates, setRates] = useState([1])
   const [playing, setPlaying] = useState(false)
+  const [buffering, setBuffering] = useState(false)
+  const loadTimer = useRef(0)
+  const clearBuffering = () => {
+    window.clearTimeout(loadTimer.current)
+    loadTimer.current = 0
+    setBuffering(false)
+  }
+  const pendingPlayback = () => {
+    if (loadTimer.current) return
+    setError('')
+    setBuffering(true)
+    loadTimer.current = window.setTimeout(() => {
+      clearBuffering()
+      setError('動画の再生を開始できませんでした。プレイヤー内から再試行するか、YouTubeで開いてください。')
+    }, 15000)
+  }
   const [ready, setReady] = useState(false)
   const [error, setError] = useState('')
   const [a, setA] = useState<number | null>(source.start)
@@ -64,6 +80,7 @@ export function Video({ source, study = false, onCapture, onPhrase, onPosition, 
     const container = host.current
     let gone = false
     setReady(false)
+    setBuffering(false)
     setError('')
     const finish = () => {
       if (playingSince.current && document.visibilityState === 'visible') playback.current.onPlaytime?.(playingSince.current,Date.now())
@@ -104,11 +121,18 @@ export function Video({ source, study = false, onCapture, onPhrase, onPosition, 
         playerVars: { origin: location.origin, start: Math.floor(source.start), playsinline: 1, rel: 0, ...(caption ? { cc_load_policy: 1, cc_lang_pref: 'en' } : {}) },
         events: {
           onReady: (event: { target: Player }) => {
+            if (gone) return
             readyRef.current = true; setReady(true)
             setRates(event.target.getAvailablePlaybackRates().length ? event.target.getAvailablePlaybackRates() : [1])
           },
           onPlaybackRateChange: (event: { data: number }) => setSpeed(String(event.data)),
           onStateChange: (event: { data: number; target: Player }) => {
+            if (gone) return
+            if (event.data === 3) pendingPlayback()
+            else if ([0,1,2,5].includes(event.data)) {
+              clearBuffering()
+              if (event.data===1) setError('')
+            }
             setPlaying(event.data === 1)
             if (event.data === 1 && !playingSince.current && document.visibilityState === 'visible') playingSince.current = Date.now()
             if (event.data !== 1) {
@@ -117,14 +141,22 @@ export function Video({ source, study = false, onCapture, onPhrase, onPosition, 
               if (Number.isFinite(current)) playback.current.onPosition?.(current)
             }
           },
-          onError: (event: { data: number }) => setError('アプリ内で再生できません（YouTube ' + event.data + '）。YouTubeで開いてください。'),
-          onAutoplayBlocked: () => setError('プレイヤー内の再生ボタンを押してください。'),
+          onError: (event: { data: number }) => {
+            clearBuffering()
+            setError('アプリ内で再生できません（YouTube ' + event.data + '）。YouTubeで開いてください。')
+          },
+          onAutoplayBlocked: () => {
+            clearBuffering()
+            setError('プレイヤー内の再生ボタンを押してください。')
+          },
         }
       })
     }).catch(()=>{ if (!gone) setError('YouTubeを読み込めません。YouTubeで開いてください。') })
     return () => {
       gone = true
       window.clearInterval(timer)
+      window.clearTimeout(loadTimer.current)
+      loadTimer.current = 0
       document.removeEventListener('visibilitychange', visible)
       finish()
       if (readyRef.current) { const time = player.current?.getCurrentTime(); if (typeof time==='number' && Number.isFinite(time)) playback.current.onPosition?.(time) }
@@ -136,8 +168,12 @@ export function Video({ source, study = false, onCapture, onPhrase, onPosition, 
   return <div className="form">
     <div className={`video-frame ${!online ? 'video-offline' : ''}`}>{online ? <div ref={host}/> : <span>オフラインではYouTubeを再生できません。</span>}</div>
     {error && <Flash error>{error}</Flash>}
+    {buffering && <small role="status">YouTubeの再生を読み込んでいます…</small>}
     <div className="actions player-controls">
-      <Button disabled={!ready} onClick={()=>playing?player.current?.pauseVideo():player.current?.playVideo()} aria-label={playing?'一時停止':'再生'}>{playing?<Pause size={17}/>:<Play size={17}/>}</Button>
+      <Button disabled={!ready} onClick={()=>{
+        if (playing) player.current?.pauseVideo()
+        else { pendingPlayback(); player.current?.playVideo() }
+      }} aria-label={playing?'一時停止':'再生'}>{playing?<Pause size={17}/>:<Play size={17}/>}</Button>
       {[-10,-5,5,10].map(offset=><Button disabled={!ready} key={offset} onClick={()=>seek(position+offset)}>{offset>0?'+':''}{offset}秒</Button>)}
       <span className="tabular">{clock(position)} / {clock(duration)}</span>
       <a className="button button-quiet" href={youtubeUrl({ ...source,start:position })} target="_blank" rel="noreferrer"><ExternalLink size={16}/> YouTubeで開く</a>
@@ -150,7 +186,7 @@ export function Video({ source, study = false, onCapture, onPhrase, onPosition, 
         <Button disabled={!ready} onClick={()=>{setB(position);setLoop(false)}}>B {b===null?'設定':clock(b)}</Button>
         <Select label="リピート回数" value={repeatCount} onChange={setRepeatCount} options={['無制限','2','3','5','10']}/>
         <Button disabled={!ready || a===null || b===null || b<=a} aria-pressed={loop} variant={loop?'primary':'secondary'} onClick={()=>{
-          if (!loop && a!==null) { completed.current=0;seek(a);player.current?.playVideo() }
+          if (!loop && a!==null) { completed.current=0;seek(a);pendingPlayback();player.current?.playVideo() }
           setLoop(!loop)
         }}><Repeat2 size={16}/> 区間リピート</Button>
       </div>
@@ -189,7 +225,7 @@ export function Listen({ param }: { param: string }) {
       </div>
       <Video key={generation} study source={source} online={app.online} caption={caption} onCapture={app.quick} onPhrase={ref=>app.editPhrase(undefined,ref)}
         onPosition={p=>{position.current=p}}
-        onPlaytime={(start,end)=>{if(measure&&!app.timerActive) void app.save(splitSession(start,end,'精聴',creator))}}/>
+        onPlaytime={(start,end)=>{if(measure&&!app.timerActive) void app.save(splitSession(start,end,'精聴',creator,'',materials.find(item=>item.body.ref.video===source.video)?.id))}}/>
       <small>字幕は動画のプレイヤー内で切り替えられます。埋め込みで出ない場合は、YouTube本体の字幕や文字起こしを確認してください。</small>
       <div className="actions"><Button onClick={async()=>{
         const item=materials.find(row=>row.body.ref.video===source.video)

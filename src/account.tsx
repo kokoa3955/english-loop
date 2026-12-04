@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Archive, Cloud, Download, HardDrive, RefreshCw, Smartphone, Upload } from 'lucide-react'
 import { useApp } from './context'
 import { backupOf, download, planImport, readBackup, readCSV, toCSV } from './backup'
@@ -132,7 +132,11 @@ export function Backup() {
   const [error,fail]=useState('')
   const [busy,setBusy]=useState(false)
   const [confirm,setConfirm]=useState(false)
-  const plan=records?planImport(records,app.rows,restore==='全置換'):null
+  const preview=useMemo(()=>{
+    try { return { plan: records ? planImport(records,app.rows,restore==='全置換') : null, error:'' } }
+    catch (err) { return { plan:null, error:errorText(err) } }
+  },[records,app.rows,restore])
+  const {plan}=preview
   const writeBackup=()=>download(JSON.stringify(backupOf(app.rows)),`english-loop-${dateKey()}.json`,'application/json')
   return <>
     <Panel className="form"><Heading title="バックアップを書き出す" icon={Archive}/>
@@ -170,7 +174,7 @@ export function Backup() {
           }finally{setBusy(false)}
         }}>プレビューの内容を適用</Button>
       </div>}
-      {error&&<Flash error>{error}</Flash>}
+      {(error||preview.error)&&<Flash error>{error||preview.error}</Flash>}
     </Panel>
   </>
 }

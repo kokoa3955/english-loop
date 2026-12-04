@@ -82,16 +82,23 @@ export function SessionHistory() {
 function SessionForm({row,done}:{row?:Row<'session'>;done:()=>void}) {
   const app=useApp()
   const [type,setType]=useState<Type>(row?.body.type??'多聴')
-  const [duration,setDuration]=useState(String(row?Math.max(1,Math.round(row.body.duration/60)):15))
-  const [date,setDate]=useState(row?dateKey(row.body.start):dateKey())
-  const [time,setTime]=useState('12:00')
+  const originalDuration=String(row?Math.max(1,Math.round(row.body.duration/60)):15)
+  const originalDate=row?dateKey(row.body.start):dateKey()
+  const originalTime=row?new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZone:'Asia/Tokyo'}).format(row.body.start):'12:00'
+  const [duration,setDuration]=useState(originalDuration)
+  const [date,setDate]=useState(originalDate)
+  const [time,setTime]=useState(originalTime)
   const [creator,setCreator]=useState(row?.body.creator??'')
   const [error,fail]=useState('')
   return <form className="form" onSubmit={async e=>{
     e.preventDefault()
-    const start=Date.parse(date+'T'+time+':00+09:00'), end=start+Number(duration)*60000
+    const sameStart=row&&originalDate===date&&originalTime===time
+    const sameDuration=row&&originalDuration===duration
+    const start=sameStart?row.body.start:Date.parse(date+'T'+time+':00+09:00')
+    const end=start+(sameDuration?row.body.end-row.body.start:Number(duration)*60000)
     if(!Number.isFinite(start)||end<=start||!Number.isInteger(Number(duration))||Number(duration)>1440){fail('日時と学習時間を確認してください');return}
-    const items=splitSession(start,end,type,creator,row?.body.memo)
+    const items=sameStart&&sameDuration ? [entry('session',{...row.body,creator,type},row)] :
+      splitSession(start, sameDuration ? start + row.body.duration*1000 : end,type,creator,row?.body.memo,row?.body.materialId)
     if(await app.save(items.map((item,i)=>i===0&&row?entry('session',item.body,row):item),'学習時間を保存しました'))done()
   }}>
     <div className="grid-two"><Field label="日付（日本時間）" type="date" value={date} onChange={e=>setDate(e.target.value)} required/><Field label="開始時刻" type="time" value={time} onChange={e=>setTime(e.target.value)} required/>

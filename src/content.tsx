@@ -18,7 +18,7 @@ export function Materials() {
   return <>
     <Panel><Heading title="動画・教材" icon={Headphones}><Button variant="primary" onClick={()=>addMaterial()}><Plus size={17}/> 教材を追加</Button></Heading>
       {materials.length?<div className="item-list">{materials.map(row=><article className="list-item" key={row.id}>
-        <div className="item-text"><strong>{row.body.title}</strong><small>{[row.body.creator,row.body.genre,'字幕 '+row.body.captions,row.body.difficulty&&`聞き取りやすさ ${row.body.difficulty}/5`,`フレーズ ${phrases.filter(p=>p.body.refs.some(ref=>ref.video===row.body.ref.video)).length}件`].filter(Boolean).join(' · ')}</small></div>
+        <div className="item-text"><strong>{row.body.title}</strong><small>{[row.body.creator,row.body.genre,'字幕 '+row.body.captions,row.body.difficulty&&`聞き取りやすさ ${row.body.difficulty}/5`,`フレーズ ${phrases.filter(p=>p.body.refs.some(ref=>ref.video===row.body.ref.video)).length}件`,`学習 ${minutes(sessions.filter(s=>s.body.materialId===row.id).reduce((sum,s)=>sum+s.body.duration,0))}`].filter(Boolean).join(' · ')}</small></div>
         <Button onClick={()=>app.go('listen',youtubeUrl({...row.body.ref,start:row.body.position}))}><Play size={16}/> 再生</Button>
         <IconButton icon={Edit3} label="教材を編集" onClick={()=>addMaterial(row)}/><IconButton icon={Trash2} label="教材を削除" onClick={()=>void app.remove(row)}/>
       </article>)}</div>:<Empty title="保存した教材はありません" icon={Headphones}><p>よく見る動画を登録すると、再生位置から学習を再開できます。</p></Empty>}

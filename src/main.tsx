@@ -15,7 +15,7 @@ import { Listen } from './media'
 import { Review, Speak } from './practice'
 import { Timer } from './timer'
 import { Button, Dialog, errorText, Flash } from './ui'
-import { defaultPrefs, entry, goalFor, ofKind, type Row } from './model'
+import { day, defaultPrefs, entry, goalFor, ofKind, type Row } from './model'
 import { currentKey, loadCloud, newClient, setupKey, type CloudConfig } from './auth'
 import { clearCache, db, guestScope, saveEntries, supabaseTransport, synchronize, useConflict } from './store'
 import { goalProgress, summarize } from './analysis'
@@ -207,6 +207,8 @@ function App() {
   const reminder=new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Tokyo'}).format(time)
   const showReminder=Boolean(prefs.reminder&&reminder>=prefs.reminder&&goalProgress(summarize(rows).total,prefs)<100)
   const current=view.page
+  const lastBackupThreshold=time-7*day
+  const backupDue=prefs.lastBackup ? prefs.lastBackup<lastBackupThreshold : rows.some(row=>!row.deleted&&row.created<lastBackupThreshold)
   const navButton=([page,label,Icon]:typeof primary[number]|typeof secondary[number],mobile=false)=>
     <button key={page} type="button" className={`nav-button ${current===page?'active':''}`} aria-current={current===page?'page':undefined} onClick={()=>go(page)}><Icon size={mobile?21:19}/><span>{label}</span>{page==='inbox'&&inboxCount>0&&<small>{inboxCount}</small>}</button>
   const prefsKey=scope+":"+(prefRow?.updated ?? 0)
@@ -241,6 +243,7 @@ function App() {
           {update&&<Flash>新しいバージョンがあります。 <Button onClick={()=>window.dispatchEvent(new CustomEvent('english-loop-update',{detail:update}))}>更新する</Button></Flash>}
           {cacheError&&<Flash error>端末に保存できません。{cacheError}</Flash>}
           {scope===guestScope&&ready&&current==='home'&&<div className="preview-banner"><Cloud size={18}/><span>プレビュー中。端末を替えて使うにはクラウドを設定してください。</span><Button variant="quiet" onClick={()=>go('account')}>クラウドを設定</Button></div>}
+          {backupDue&&current==='home'&&<Flash>週に一度、学習データのJSONを保存しましょう。 <Button variant="quiet" onClick={()=>go('backup')}>バックアップを開く</Button></Flash>}
           {showReminder&&current==='home'&&<Flash>学習リマインダー · 今日の残り {Math.max(0,goalFor(prefs)-Math.floor(summarize(rows).total/60))}分</Flash>}
           {ready&&!cacheError?<>{content[current]}<div hidden={current!=='planner'}><Timer key={scope} onActive={setTimerActive}/></div></>:<p className="muted">学習データを開いています…</p>}
           <footer className="footer"><span>English Loop</span><div><Button variant="quiet" onClick={()=>go('backup')}>バックアップ</Button><Button variant="quiet" onClick={()=>go('settings')}>設定</Button></div></footer>

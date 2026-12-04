@@ -58,7 +58,7 @@ export const payload = {
   phrase,
   inbox: z.object({ ref: mediaRef, memo: text, categories: choice }),
   review: z.object({ phraseId: id, at: time, rating: z.enum(ratings), mode: range(0,6), level: score }),
-  session: z.object({ start: time, end: time, duration: z.number().int().min(1).max(86400), type: z.enum(sessionTypes), creator: z.string().max(120).default(''), memo: text })
+  session: z.object({ start: time, end: time, duration: z.number().int().min(1).max(86400), type: z.enum(sessionTypes), creator: z.string().max(120).default(''), memo: text, materialId: id.optional() })
     .refine(item => item.end > item.start && item.duration <= Math.ceil((item.end-item.start)/1000), '学習時間を確認してください'),
   creator: z.object({ name: required, url: z.string().max(1500).default('') }),
   material: z.object({ title: required, ref: mediaRef, position: seconds.default(0), creator: z.string().max(120).default(''), genre: z.string().max(120).default(''), captions: z.enum(['未確認','あり','なし']).default('未確認'), difficulty: range(0,5).default(0) }),
@@ -143,14 +143,14 @@ export function ratioFor(prefs: Data<'prefs'>, date = dateKey()) {
 }
 export const isListening = (type: Data<'session'>['type']) => ['多聴','精聴','反復リスニング','復習'].includes(type)
 export const isSpeaking = (type: Data<'session'>['type']) => ['発音','シャドーイング','スピーキング'].includes(type)
-export function splitSession(start: number, end: number, type: Data<'session'>['type'], creator = '', memo = '') {
+export function splitSession(start: number, end: number, type: Data<'session'>['type'], creator = '', memo = '', materialId?: string) {
   const chunks: Entry<'session'>[] = []
   let at = Math.floor(start / 1000) * 1000
   end = Math.floor(end / 1000) * 1000
   while (at < end) {
     const next = Math.min(end, dayStart(shiftDate(dateKey(at), 1)))
     const duration = Math.floor((next - at) / 1000)
-    if (duration > 0) chunks.push(entry('session', { start: at, end: next, duration, type, creator, memo }))
+    if (duration > 0) chunks.push(entry('session', { start: at, end: next, duration, type, creator, memo, materialId }))
     at = next
   }
   return chunks

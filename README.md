@@ -1,5 +1,7 @@
 # English Loop
 
+[公開中のアプリを開く](https://kokoa3955.github.io/english-loop/)
+
 好きなYouTube動画から気になった英語を記録し、元の音声で復習して、会話で使う練習につなげる日本語の学習PWAです。iPhone、iPad、Windows PCに対応するレイアウトを備えています。
 
 ## 起動する
