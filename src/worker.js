@@ -1,8 +1,24 @@
 const prefix = 'english-loop-shell:' + self.registration.scope + ':'
-const cacheName = prefix + '__VERSION__'
+const release = '__VERSION__'
+const cacheName = prefix + release
+const entryPoint = '__ENTRY__'
 const precache = /* PRECACHE */ []
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(precache)))
+  event.waitUntil((async () => {
+    const files = await Promise.all(precache.map(async path => {
+      const key = new URL(path, self.registration.scope)
+      const source = new URL(key)
+      if (path === 'index.html') source.searchParams.set('el_release', release)
+      const response = await fetch(source, { cache: 'reload' })
+      if (!response.ok) throw Error('App asset unavailable: ' + path)
+      if (path === 'index.html' && !(await response.clone().text()).includes(entryPoint)) {
+        throw Error('App shell has not reached this release yet')
+      }
+      return [key, response]
+    }))
+    const cache = await caches.open(cacheName)
+    await Promise.all(files.map(([key, response]) => cache.put(key, response)))
+  })())
 })
 self.addEventListener('message', event => {
   if (event.data === 'ACTIVATE_UPDATE') self.skipWaiting()

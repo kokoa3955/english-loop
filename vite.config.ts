@@ -20,6 +20,8 @@ export default defineConfig(({ mode }) => {
       enforce: 'post',
       generateBundle(_, bundle) {
         const files = Object.keys(bundle).filter(name => !name.endsWith('.map'))
+        const entryPoint = Object.values(bundle).find(output => output.type === 'chunk' && output.isEntry)
+        if (!entryPoint) this.error('Missing JavaScript entry for the offline shell')
         const version = createHash('sha256')
           .update(files.sort().join('|'))
           .update(readFileSync('src/worker.js'))
@@ -28,6 +30,7 @@ export default defineConfig(({ mode }) => {
           .digest('hex').slice(0, 16)
         this.emitFile({ type: 'asset', fileName: 'sw.js', source: readFileSync('src/worker.js', 'utf8')
           .replace('__VERSION__', version)
+          .replace('__ENTRY__', entryPoint.fileName)
           .replace('/* PRECACHE */ []', JSON.stringify([...new Set(['index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', ...files])])) })
       },
     }],

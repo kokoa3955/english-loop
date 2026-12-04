@@ -3,13 +3,13 @@
 | 確認内容 | 結果 |
 | --- | --- |
 | TypeScriptと本番ビルド | 成功。GitHub Pagesと同じ `/english-loop/` 配下のビルドを確認 |
-| Vitest | 8件成功。YouTube URL、JST日付分割、習熟度・間隔、バックアップ形式、重複、再送、競合、削除、RLS、差分のページ送り |
+| Vitest | 10件成功。Service Worker更新の古いHTML混入防止、YouTube URL、JST日付分割、習熟度・間隔、バックアップ形式、重複、再送、競合、削除、RLS、差分のページ送り |
 | Playwright Desktop Chromium | 4件成功。登録・復習・編集・削除・復元、Inbox、バックアップ、ダークモード、オフライン、アカウントと同期の画面操作 |
 | Playwright iPhone 15の画面寸法を使うChromium | 4件成功。モバイルナビゲーション、横幅、主要な操作を確認 |
 | PlaywrightモバイルWebKit | GitHub Actionsで3件成功。ログインからオフライン再送までのシナリオはChromiumで検証 |
 | ユーザー分離 | 実際のPostgreSQLマイグレーションをPGliteに適用。別のユーザーで相手の行を読めないことと、表への直接INSERT・UPDATE・DELETEが拒否されることを確認 |
 | 認証・復元 | 認証HTTPはテスト用の応答、データ側はPGliteに実SQLを適用。新規登録と再設定メールの要求、ログイン、ログアウト、未同期データの再送、新規ブラウザコンテキストでの復元を確認 |
-| Service Worker | 本番シェルのインストールとオフライン再訪をChromiumで確認。新旧バージョン切替とiOSのインストール操作は未確認 |
+| Service Worker | 本番シェルのインストールとオフライン再訪をChromiumで確認。Service Workerの更新時に、古いHTMLを誤って保存しないテストも実施。iOSのインストール操作は未確認 |
 | 実環境 | GitHub Pagesのホーム画面とYouTube IFrameの初期化を確認。継続再生、マイク、Supabaseのメール配信、iPhone実機の削除と再追加は要確認 |
 | 容量試験 | 1年、3年、5年分を実スキーマで試験し、約5.1万件でDB 35.80 MB、差分200件取得中央値2.90 ms |
 
